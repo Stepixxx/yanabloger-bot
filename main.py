@@ -139,7 +139,7 @@ async def handle_upload(request):
         ]
         
         response = await client.chat.completions.create(
-            model="meta-llama/llama-4-scout-17b-16e-instruct", 
+            model="qwen/qwen3.8-27b", 
             messages=messages,
             max_tokens=1024,
             temperature=0.7
