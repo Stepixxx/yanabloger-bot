@@ -89,32 +89,98 @@ async def cmd_start(message: Message):
         reply_markup=keyboard
     )
 
-
-async def handle_upload(request: web.Request):
+async def handle_upload(request):
     try:
+        # 1. Получаем данные формы
         data = await request.post()
-        file = data.get("photo")
-        num_ideas_str = data.get("num_ideas", "5")
-
-        if not file:
-            return web.json_response({"error": "No photo uploaded"}, status=400)
-
+        
+        if 'photo' not in data:
+            return web.json_response({"success": False, "error": "Фото не получено"}, status=400)
+        
+        photo_file = data['photo']
+        num_ideas_str = data.get('num_ideas', '5')
+        
         try:
             num_ideas = int(num_ideas_str)
         except ValueError:
             num_ideas = 5
-        num_ideas = max(1, min(num_ideas, 10))
-
-        # ПРАВИЛЬНО: синхронный read() у внутреннего потока, БЕЗ await
-        image_data = file.file.read()
-        logger.info(f"Получено фото: {len(image_data)} байт")
-
-        ideas = await generate_post_ideas(image_data, num_ideas)
-        return web.json_response({"status": "success", "ideas": ideas})
-
+            
+        # 2. Читаем фото в base64
+        image_bytes = await photo_file.read()
+        if len(image_bytes) == 0:
+             return web.json_response({"success": False, "error": "Пустой файл"}, status=400)
+             
+        base64_image = base64.b64encode(image_bytes).decode('utf-8')
+        
+        # 3. Формируем промпт для Groq/Qwen
+        prompt_text = f"Предложи {num_ideas} креативных идей для постов в Instagram на основе этого фото. Каждая идея должна быть отдельным абзацем текста."
+        
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt_text},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/jpeg;base64,{base64_image}"
+                        }
+                    }
+                ]
+            }
+        ]
+        
+        # 4. Вызов API
+        response = await client.chat.completions.create(
+            model="qwen/qwen3.8-27b", # Или твоя модель
+            messages=messages,
+            max_tokens=1024,
+            temperature=0.7
+        )
+        
+        ai_text = response.choices[0].message.content
+        
+        # 5. Парсим идеи (разбиваем по двойным переводам строк или нумерации)
+        # Простой парсер: делим по "\n\n" или "." если текст сплошной
+        ideas_list = []
+        lines = ai_text.split('\n')
+        current_idea = ""
+        
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            # Если строка начинается с цифры или маркера списка — это новая идея
+            if stripped.startswith(('1.', '2.', '3.', '-', '*', '#')) or (len(stripped) < 5 and stripped.isdigit()):
+                if current_idea:
+                    ideas_list.append(current_idea.strip())
+                current_idea = stripped
+            else:
+                current_idea += " " + stripped
+                
+        if current_idea:
+            ideas_list.append(current_idea.strip())
+            
+        # Если парсер не сработал (слишком сложный текст), просто возвращаем весь текст как одну идею
+        if not ideas_list:
+            ideas_list = [ai_text]
+            
+        # Обрезаем до нужного количества
+        final_ideas = ideas_list[:num_ideas]
+        
+        # 6. Возвращаем успешный ответ
+        return web.json_response({
+            "success": True,
+            "ideas": final_ideas
+        })
+        
     except Exception as e:
-        logger.error(f"Ошибка в handle_upload: {e}", exc_info=True)
-        return web.json_response({"error": str(e)}, status=500)
+        logger.error(f"Ошибка генерации: {str(e)}")
+        # Важно: возвращаем понятную ошибку для фронта
+        return web.json_response({
+            "success": False,
+            "error": str(e)
+        }, status=500)
 
 async def init_webapp():
     app = web.Application(client_max_size=20 * 1024 * 1024)
