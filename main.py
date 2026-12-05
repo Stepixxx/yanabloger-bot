@@ -21,8 +21,9 @@ load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
 GROQ_KEY = os.getenv("GROQ_API_KEY")
 
-# Сюда вставляешь ссылку из ngrok (без /static/... на конце)
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://flanking-choosy-phoniness.ngrok-free.dev")
+
+# Ссылка на приложение берётся из переменной окружения WEB_APP_URL
+WEBAPP_URL = os.getenv("WEB_APP_URL", "https://yanabloger-bot.onrender.com/static/index.html")
 
 if not TOKEN or not GROQ_KEY:
     raise ValueError("Не найдены BOT_TOKEN или GROQ_API_KEY в .env!")
