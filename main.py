@@ -116,24 +116,23 @@ async def handle_upload(request: web.Request):
         logger.error(f"Ошибка в handle_upload: {e}", exc_info=True)
         return web.json_response({"error": str(e)}, status=500)
 
-
-   async def init_webapp():
-       app = web.Application(client_max_size=20 * 1024 * 1024)
-       
-       # Твои маршруты
-       app.router.add_static('/static', path=str(STATIC_DIR), show_index=True)
-       app.router.add_post('/api/generate', handle_upload)
-       
-       runner = web.AppRunner(app)
-       await runner.setup()
-       
-       # КРИТИЧЕСКИ ВАЖНО ДЛЯ RENDER:
-       port = int(os.getenv("PORT", 10000)) 
-       site = web.TCPSite(runner, '0.0.0.0', port) # <-- ОБЯЗАТЕЛЬНО 0.0.0.0
-       await site.start()
-       
-       print(f"HTTP Server started on 0.0.0.0:{port}")
-       return runner
+async def init_webapp():
+    app = web.Application(client_max_size=20 * 1024 * 1024)
+    
+    # Маршруты для статики и API
+    app.router.add_static('/static', path=str(STATIC_DIR), show_index=True)
+    app.router.add_post('/api/generate', handle_upload)
+    
+    runner = web.AppRunner(app)
+    await runner.setup()
+    
+    # Render требует привязку к 0.0.0.0 и порт из переменной PORT (по умолчанию 10000)
+    port = int(os.getenv("PORT", 10000))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    
+    print(f"HTTP Server started on 0.0.0.0:{port}")
+    return runner
 
 async def main():
     # Запускаем aiohttp сервер (веб-приложение)
