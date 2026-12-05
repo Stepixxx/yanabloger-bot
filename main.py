@@ -117,19 +117,23 @@ async def handle_upload(request: web.Request):
         return web.json_response({"error": str(e)}, status=500)
 
 
-async def init_webapp():
-    # client_max_size=20MB — разрешаем загружать фото с телефона
-    app = web.Application(client_max_size=20 * 1024 * 1024)
-
-    app.router.add_static('/static', path=str(STATIC_DIR), show_index=True)
-    app.router.add_post('/api/generate', handle_upload)
-
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, 'localhost', 8080)
-    await site.start()
-    print("HTTP Server started on http://localhost:8080")
-    return runner
+   async def init_webapp():
+       app = web.Application(client_max_size=20 * 1024 * 1024)
+       
+       # Твои маршруты
+       app.router.add_static('/static', path=str(STATIC_DIR), show_index=True)
+       app.router.add_post('/api/generate', handle_upload)
+       
+       runner = web.AppRunner(app)
+       await runner.setup()
+       
+       # КРИТИЧЕСКИ ВАЖНО ДЛЯ RENDER:
+       port = int(os.getenv("PORT", 10000)) 
+       site = web.TCPSite(runner, '0.0.0.0', port) # <-- ОБЯЗАТЕЛЬНО 0.0.0.0
+       await site.start()
+       
+       print(f"HTTP Server started on 0.0.0.0:{port}")
+       return runner
 
 async def main():
     # Запускаем aiohttp сервер (веб-приложение)
