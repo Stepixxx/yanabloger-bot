@@ -821,8 +821,8 @@
             
             <div class="multi-upload-zone" id="uploadZone">
                 <span class="upload-prompt-icon">🖼️</span>
-                <p class="upload-prompt-text">Нажми или перетащи<br>до 7 фотографий сюда</p>
-                <span class="upload-counter-badge" id="counterBadge">0 / 7</span>
+                <p class="upload-prompt-text">Нажми или перетащи<br>до 3 фотографий сюда</p>
+                <span class="upload-counter-badge" id="counterBadge">0 / 3</span>
             </div>
             
             <input type="file" id="photoInput" accept="image/*" multiple>
@@ -950,7 +950,7 @@
         // ===========================
         // STATE MANAGEMENT
         // ===========================
-        const MAX_PHOTOS = 7;
+        const MAX_PHOTOS = 3;
         let uploadedPhotos = [];      // [{blob, url, file}]
         let generatedIdeas = [];
         let generatedTags = [];
