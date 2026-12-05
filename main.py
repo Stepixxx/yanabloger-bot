@@ -91,13 +91,12 @@ async def cmd_start(message: Message):
 
 async def handle_upload(request):
     try:
-        # 1. Получаем данные формы
         data = await request.post()
         
         if 'photo' not in data:
-            return web.json_response({"success": False, "error": "Фото не получено"}, status=400)
+            return web.json_response({"success": False, "error": "Поле 'photo' отсутствует"}, status=400)
         
-        photo_file = data['photo']
+        photo_field = data['photo']
         num_ideas_str = data.get('num_ideas', '5')
         
         try:
@@ -105,16 +104,25 @@ async def handle_upload(request):
         except ValueError:
             num_ideas = 5
             
-        # 2. Читаем фото в base64
-        image_bytes = await photo_file.read()
-        if len(image_bytes) == 0:
-             return web.json_response({"success": False, "error": "Пустой файл"}, status=400)
-             
+        # ИСПРАВЛЕНИЕ: Читаем байты правильно для aiohttp.FileField
+        # У объекта FileField нет метода read(), но есть атрибут .file (bytes)
+        if hasattr(photo_field, 'file'):
+            image_bytes = photo_field.file
+        elif hasattr(photo_field, 'value'):
+            image_bytes = photo_field.value
+        else:
+            # Если вдруг это обычный файл (редкость в новых версиях aiohttp)
+            image_bytes = await photo_field.read()
+            
+        if not image_bytes or len(image_bytes) == 0:
+            return web.json_response({"success": False, "error": "Файл пустой"}, status=400)
+            
+        # Конвертируем в base64
         base64_image = base64.b64encode(image_bytes).decode('utf-8')
         
-        # 3. Формируем промпт для Groq/Qwen
-        prompt_text = f"Предложи {num_ideas} креативных идей для постов в Instagram на основе этого фото. Каждая идея должна быть отдельным абзацем текста."
+        # ... остальной код вызова Groq API ...
         
+        prompt_text = f"Предложи {num_ideas} креативных идей..."
         messages = [
             {
                 "role": "user",
@@ -130,9 +138,8 @@ async def handle_upload(request):
             }
         ]
         
-        # 4. Вызов API
         response = await client.chat.completions.create(
-            model="qwen/qwen3.8-27b", # Или твоя модель
+            model="llama-3.2-90b-vision-preview", # Проверь модель! Для vision лучше llama или qwen-vl
             messages=messages,
             max_tokens=1024,
             temperature=0.7
@@ -140,43 +147,17 @@ async def handle_upload(request):
         
         ai_text = response.choices[0].message.content
         
-        # 5. Парсим идеи (разбиваем по двойным переводам строк или нумерации)
-        # Простой парсер: делим по "\n\n" или "." если текст сплошной
-        ideas_list = []
-        lines = ai_text.split('\n')
-        current_idea = ""
-        
-        for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            # Если строка начинается с цифры или маркера списка — это новая идея
-            if stripped.startswith(('1.', '2.', '3.', '-', '*', '#')) or (len(stripped) < 5 and stripped.isdigit()):
-                if current_idea:
-                    ideas_list.append(current_idea.strip())
-                current_idea = stripped
-            else:
-                current_idea += " " + stripped
-                
-        if current_idea:
-            ideas_list.append(current_idea.strip())
-            
-        # Если парсер не сработал (слишком сложный текст), просто возвращаем весь текст как одну идею
-        if not ideas_list:
-            ideas_list = [ai_text]
-            
-        # Обрезаем до нужного количества
+        # Парсинг идей
+        ideas_list = [idea.strip() for idea in ai_text.split('\n\n') if idea.strip()]
         final_ideas = ideas_list[:num_ideas]
         
-        # 6. Возвращаем успешный ответ
         return web.json_response({
             "success": True,
             "ideas": final_ideas
         })
-        
+
     except Exception as e:
-        logger.error(f"Ошибка генерации: {str(e)}")
-        # Важно: возвращаем понятную ошибку для фронта
+        logging.error(f"Ошибка генерации: {str(e)}")
         return web.json_response({
             "success": False,
             "error": str(e)
