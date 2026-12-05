@@ -104,16 +104,16 @@ async def handle_upload(request):
         except ValueError:
             num_ideas = 5
             
-        # ИСПРАВЛЕНИЕ: Читаем байты правильно для aiohttp.FileField
-        # У объекта FileField нет метода read(), но есть атрибут .file (bytes)
+        # ИСПРАВЛЕНИЕ: Читаем данные из временного файла корректно
+        # У объекта FileField есть атрибут .file, который является SpooledTemporaryFile
+        # Мы должны вызвать его метод .read(), чтобы получить сырые байты
+        
         if hasattr(photo_field, 'file'):
-            image_bytes = photo_field.file
-        elif hasattr(photo_field, 'value'):
-            image_bytes = photo_field.value
+            image_bytes = photo_field.file.read() # <-- ЧИТАЕМ БАЙТЫ ИЗ ФАЙЛА
         else:
-            # Если вдруг это обычный файл (редкость в новых версиях aiohttp)
-            image_bytes = await photo_field.read()
+            image_bytes = photo_field.value
             
+        # Теперь можно безопасно проверить длину (image_bytes - это тип bytes)
         if not image_bytes or len(image_bytes) == 0:
             return web.json_response({"success": False, "error": "Файл пустой"}, status=400)
             
@@ -122,7 +122,7 @@ async def handle_upload(request):
         
         # ... остальной код вызова Groq API ...
         
-        prompt_text = f"Предложи {num_ideas} креативных идей..."
+        prompt_text = f"Предложи {num_ideas} креативных идей для постов в Instagram..."
         messages = [
             {
                 "role": "user",
@@ -139,7 +139,7 @@ async def handle_upload(request):
         ]
         
         response = await client.chat.completions.create(
-            model="llama-3.2-90b-vision-preview", # Проверь модель! Для vision лучше llama или qwen-vl
+            model="llama-3.2-90b-vision-preview", 
             messages=messages,
             max_tokens=1024,
             temperature=0.7
