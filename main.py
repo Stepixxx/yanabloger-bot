@@ -1,8 +1,9 @@
+import re
 import asyncio
 import base64
 import logging
 import os
-from pathlib import Path
+from pathlib import Path    
 
 from aiohttp import web
 from aiogram import Bot, Dispatcher
@@ -89,6 +90,13 @@ async def cmd_start(message: Message):
         reply_markup=keyboard
     )
 
+import re # Добавляем регулярные выражения для очистки текста
+import base64
+import logging
+from aiohttp import web
+
+# Предполагается, что client (AsyncOpenAI) уже создан глобально выше
+
 async def handle_upload(request):
     try:
         data = await request.post()
@@ -104,25 +112,30 @@ async def handle_upload(request):
         except ValueError:
             num_ideas = 5
             
-        # ИСПРАВЛЕНИЕ: Читаем данные из временного файла корректно
-        # У объекта FileField есть атрибут .file, который является SpooledTemporaryFile
-        # Мы должны вызвать его метод .read(), чтобы получить сырые байты
-        
+        # Читаем байты из временного файла корректно
         if hasattr(photo_field, 'file'):
-            image_bytes = photo_field.file.read() # <-- ЧИТАЕМ БАЙТЫ ИЗ ФАЙЛА
+            image_bytes = photo_field.file.read() 
         else:
             image_bytes = photo_field.value
             
-        # Теперь можно безопасно проверить длину (image_bytes - это тип bytes)
         if not image_bytes or len(image_bytes) == 0:
             return web.json_response({"success": False, "error": "Файл пустой"}, status=400)
             
         # Конвертируем в base64
         base64_image = base64.b64encode(image_bytes).decode('utf-8')
         
-        # ... остальной код вызова Groq API ...
+        # ИСПРАВЛЕНИЕ 1: Жесткий промпт. Требуем только сами темы, без приветствий и советов.
+        prompt_text = f"""
+Ты профессиональный SMM-менеджер. Проанализируй прикреплённое фото и предложи РОВНО {num_ideas} креативных концепций (тем) для постов в Instagram.
+
+СТРОГИЕ ПРАВИЛА ОТВЕТА:
+1. Выдавай ТОЛЬКО сами тексты идей/концепций. Никаких вступлений ("Вот ваши идеи"), заключений или пояснений.
+2. Каждая идея должна быть отдельным смысловым блоком (описание визуала + мысль поста).
+3. Не давай технических советов (например, "сделайте вот такое фото"). Давай именно КОНЦЕПЦИИ готовых постов.
+4. Разделяй каждую новую идею пустой строкой (\n\n).
+5. НЕ используй нумерацию списков (1., 2., - ), пиши сплошным текстом для каждой идеи.
+"""
         
-        prompt_text = f"Предложи {num_ideas} креативных идей для постов в Instagram..."
         messages = [
             {
                 "role": "user",
@@ -139,21 +152,24 @@ async def handle_upload(request):
         ]
         
         response = await client.chat.completions.create(
-            model="qwen/qwen3.8-27b", 
+            model="qwen/qwen3.8-27b",
             messages=messages,
-            max_tokens=800,
+            max_tokens=800, # Безопасный лимит для free tier
             temperature=0.7
         )
         
-        ai_text = response.choices[0].message.content
+        raw_ai_text = response.choices[0].message.content
         
-        # Парсинг идей
-        ideas_list = [idea.strip() for idea in ai_text.split('\n\n') if idea.strip()]
-        final_ideas = ideas_list[:num_ideas]
+        # ИСПРАВЛЕНИЕ 2: Умный парсер текста
+        ideas_list = parse_clean_ideas(raw_ai_text, num_ideas)
         
+        if not ideas_list:
+            # Если парсер вообще ничего не нашел (крайний случай), отдаем весь текст одной идеей
+            ideas_list = [raw_ai_text.strip()] 
+            
         return web.json_response({
             "success": True,
-            "ideas": final_ideas
+            "ideas": ideas_list
         })
 
     except Exception as e:
@@ -162,6 +178,39 @@ async def handle_upload(request):
             "success": False,
             "error": str(e)
         }, status=500)
+
+
+def parse_clean_ideas(text, target_count):
+    """Разбивает текст AI на чистые идеи, удаляя мусор."""
+    
+    # 1. Режем текст по двойным переводам строк
+    blocks = text.split('\n\n')
+    clean_ideas = []
+    
+    for block in blocks:
+        block = block.strip()
+        
+        # Отсекаем явный мусор
+        if not block:
+            continue
+        if block.startswith('---') or block.startswith('___'):
+            continue
+        if len(block) < 10: # Слишком короткие обрывки
+            continue
+            
+        # Удаляем возможную нумерацию в начале (если модель нарушила правила)
+        # Регулярка ищет цифры/маркеры списка в самом начале блока
+        cleaned_block = re.sub(r'^[\d\-•]+\.\s*', '', block)
+        cleaned_block = re.sub(r'^[\*\#\-\_\=\~]+$', '', cleaned_block) # Удаляем блоки из одних символов
+        
+        # Удаляем Markdown жирности (**текст**), если он мешает чтению
+        cleaned_block = cleaned_block.replace('**', '')
+        
+        if cleaned_block and len(cleaned_block) > 10:
+            clean_ideas.append(cleaned_block)
+            
+    # 2. Ограничиваем результат нужным количеством
+    return clean_ideas[:target_count]
 
 async def init_webapp():
     app = web.Application(client_max_size=20 * 1024 * 1024)
