@@ -119,19 +119,38 @@ async def handle_upload(request: web.Request):
 async def init_webapp():
     app = web.Application(client_max_size=20 * 1024 * 1024)
     
-    # Маршруты для статики и API
+    # 1. Проверяем, существует ли папка static
+    if not STATIC_DIR.exists():
+        print(f"⚠️ ОШИБКА: Папка {STATIC_DIR} не найдена! Создаём её...")
+        STATIC_DIR.mkdir(parents=True, exist_ok=True)
+        
+        # Создаем заглушку index.html, чтобы сервер не падал
+        with open(STATIC_DIR / "index.html", "w", encoding="utf-8") as f:
+            f.write("<h1>Static folder created. Please upload your files.</h1>")
+
+    # 2. Раздаем статику из папки /static
     app.router.add_static('/static', path=str(STATIC_DIR), show_index=True)
+    
+    # 3. ВАЖНО: Обработка корневого запроса (/)
+    # Telegram иногда стучится именно сюда при открытии WebView
+    async def handle_root(request):
+        return web.FileResponse(STATIC_DIR / "index.html")
+    
+    app.router.add_get('/', handle_root)
+    
+    # 4. Твой API для генерации идей
     app.router.add_post('/api/generate', handle_upload)
     
     runner = web.AppRunner(app)
     await runner.setup()
     
-    # Render требует привязку к 0.0.0.0 и порт из переменной PORT (по умолчанию 10000)
+    # Bind to 0.0.0.0 and PORT for Render compatibility
     port = int(os.getenv("PORT", 10000))
     site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
     
-    print(f"HTTP Server started on 0.0.0.0:{port}")
+    print(f"✅ HTTP Server started on 0.0.0.0:{port}")
+    print(f"📂 Serving static from: {STATIC_DIR}")
     return runner
 
 async def main():
