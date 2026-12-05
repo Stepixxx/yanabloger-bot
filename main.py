@@ -74,31 +74,20 @@ async def generate_post_ideas(image_bytes: bytes, num_ideas: int) -> str:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    # Берём URL из переменной окружения Render
-    web_app_url = os.getenv("WEB_APP_URL")
+    # Используем глобальную переменную WEBAPP_URL
+    web_app_info = WebAppInfo(url=WEBAPP_URL)
     
-    if not web_app_url:
-        await message.answer("⚠️ Ошибка: не настроен адрес приложения.")
-        return
+    button = InlineKeyboardButton(
+        text="✨ Открыть Генератор Тем",
+        web_app=web_app_info
+    )
     
-    try:
-        web_app_info = WebAppInfo(url=web_app_url)
-        
-        button = InlineKeyboardButton(
-            text="✨ Открыть Генератор Тем",
-            web_app=web_app_info
-        )
-        
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])
-        
-        await message.answer(
-            "Привет! Я могу помочь тебе найти идеи для Instagram.\nНажми кнопку ниже:",
-            reply_markup=keyboard
-        )
-        
-    except Exception as e:
-        print(f"Ошибка при отправке сообщения: {e}")
-        await message.answer("Произошла техническая ошибка.")
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])
+    
+    await message.answer(
+        "Привет! Я могу помочь тебе найти идеи для Instagram.\nНажми кнопку ниже:",
+        reply_markup=keyboard
+    )
 
 
 async def handle_upload(request: web.Request):
