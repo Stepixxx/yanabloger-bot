@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insta Ideas Generator</title>
+    <!-- Подключаем стиль Telegram -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background-color: var(--tg-theme-bg-color); color: var(--tg-theme-text-color); }
+        .container { max-width: 400px; margin: 0 auto; text-align: center; }
+        input[type="file"] { display: none; }
+        .btn { background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color); border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 10px; }
+        select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; background: var(--tg-theme-secondary-bg-color); color: var(--tg-theme-text-color); border: 1px solid var(--tg-theme-hint-color); }
+        #result { margin-top: 20px; text-align: left; white-space: pre-wrap; background: rgba(0,0,0,0.1); padding: 15px; border-radius: 8px; min-height: 100px; }
+        .loader { display: none; margin: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Генератор идей для Instagram</h2>
+        
+        <label for="photoInput" class="btn">📷 Выбрать фото</label>
+        <input type="file" id="photoInput" accept="image/*">
+        
+        <select id="numIdeas">
+            <option value="3">3 идеи</option>
+            <option value="5" selected>5 идей</option>
+            <option value="7">7 идей</option>
+            <option value="10">10 идей</option>
+        </select>
+        
+        <button id="generateBtn" class="btn">✨ Придумать темы</button>
+        
+        <div id="loader" class="loader">Анализируем фото...</div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready(); // Говорим Телеграму, что приложение готово
+// Сжимает картинку до max 1280px и качества JPEG 0.85
+function compressImage(file, maxSize = 1280, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSize || height > maxSize) {
+                const scale = Math.min(maxSize / width, maxSize / height);
+                width = Math.round(width * scale);
+                height = Math.round(height * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            canvas.toBlob(blob => {
+                if (blob) resolve(blob);
+                else reject(new Error('Не удалось сжать изображение'));
+            }, 'image/jpeg', quality);
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+    });
+}
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const fileInput = document.getElementById('photoInput');
+            const numIdeas = document.getElementById('numIdeas').value;
+            const resultDiv = document.getElementById('result');
+            const loader = document.getElementById('loader');
+            
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert("Пожалуйста, выберите фото!");
+                return;
+            }
+            
+            const formData = new FormData();
+            const compressed = await compressImage(fileInput.files[0]);
+		formData.append('photo', compressed, 'photo.jpg');
+		formData.append('num_ideas', numIdeas);
+            
+            loader.style.display = 'block';
+            resultDiv.innerHTML = '';
+            document.getElementById('generateBtn').disabled = true;
+            
+            try {
+                // Важно: путь должен соответствовать тому, как настроен сервер
+                // Если ты используешь ngrok, замени localhost:8080 на свой ngrok домен
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    resultDiv.innerText = data.ideas;
+                } else {
+                    resultDiv.innerText = "Ошибка: " + data.error;
+                }
+            } catch (error) {
+                console.error(error);
+                resultDiv.innerText = "Ошибка соединения с сервером.";
+            } finally {
+                loader.style.display = 'none';
+                document.getElementById('generateBtn').disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
