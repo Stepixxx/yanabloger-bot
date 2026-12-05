@@ -801,16 +801,22 @@
             
             try {
                 // Сжимаем изображение перед отправкой
-                const compressedBlob = await compressImage(currentFile, 1280, 0.85);
+                const compressedBlob = await compressImage(currentFile, 800, 0.7);
                 
                 const formData = new FormData();
                 formData.append('photo', compressedBlob, 'photo.jpg');
                 formData.append('num_ideas', numIdeas.toString());
+   		
+		const controller = new AbortController();
+		const timeoutId = setTimeout(() => controller.abort(), 15000); // Таймаут 15 сек
 
                 const response = await fetch('/api/generate', {
                     method: 'POST',
                     body: formData
+		    signal: controller.signal	
                 });
+		
+		clearTimeout(timeoutId);
 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}`);
@@ -830,8 +836,19 @@
                 }
             } catch (error) {
                 console.error('Generation error:', error);
-                showToast('❌ Ошибка генерации: ' + error.message, 'error');
-                tg.HapticFeedback.notificationOccurred('error');
+                
+		let userMessage = "❌ Ошибка связи.";
+		if (error.name === 'AbortError') {
+		    userMessage = "⏳ Сервер думает слишком долго. Попробуй ещё раз.";
+		} else if (error.message.includes('Failed to fetch')) {
+		    userMessage = "📶 Нет соединения с сервером.";
+		} else {
+		    userMessage = `❌ ${error.message}`;
+		}
+
+		showToast(userMessage, 'error');
+		tg.HapticFeedback.notificationOccurred('error');
+
             } finally {
                 loader.classList.remove('active');
                 generateBtn.disabled = false;
@@ -868,6 +885,28 @@
                 resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, 100);
         }
+
+	function resetPhoto() {
+    	    currentFile = null;
+            previewImg.style.display = 'none';
+    	    uploadZone.querySelector('.upload-icon').style.display = 'block';
+    	    uploadZone.querySelector('.upload-text').textContent = 'Нажми или перетащи фото сюда';
+    	    uploadZone.classList.remove('has-image');
+    	    photoInput.value = ''; // Очищаем input
+    	    resultsSection.classList.remove('active'); // Прячем старые результаты
+	}
+	
+	photoInput.addEventListener('change', (e) => {
+    	    if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+                resetPhotoUIState(); // Дополнительно сбрасываем вид зоны загрузки
+     	    }
+        });
+
+	function resetPhotoUIState() {
+     	    // Просто убедимся, что зона выглядит чистой перед новым файлом
+            uploadZone.classList.remove('has-image');
+	}
 
         // ===== КОПИРОВАНИЕ =====
         window.copyIdea = (index) => {
