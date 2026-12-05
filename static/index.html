@@ -2,110 +2,1032 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Insta Ideas Generator</title>
     <!-- Подключаем стиль Telegram -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body { font-family: sans-serif; padding: 20px; background-color: var(--tg-theme-bg-color); color: var(--tg-theme-text-color); }
-        .container { max-width: 400px; margin: 0 auto; text-align: center; }
-        input[type="file"] { display: none; }
-        .btn { background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color); border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 10px; }
-        select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; background: var(--tg-theme-secondary-bg-color); color: var(--tg-theme-text-color); border: 1px solid var(--tg-theme-hint-color); }
-        #result { margin-top: 20px; text-align: left; white-space: pre-wrap; background: rgba(0,0,0,0.1); padding: 15px; border-radius: 8px; min-height: 100px; }
-        .loader { display: none; margin: 20px; font-weight: bold; }
+        /* ===== БАЗОВЫЕ СТИЛИ ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #17212b);
+            --text-color: var(--tg-theme-text-color, #f5f5f5);
+            --hint-color: var(--tg-theme-hint-color, #708499);
+            --link-color: var(--tg-theme-link-color, #6ab3f3);
+            --btn-color: var(--tg-theme-button-color, #5288c1);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #232e3c);
+            --accent: #6ab2f2;
+            --success: #4ade80;
+            --danger: #ef4444;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ===== АНИМИРОВАННЫЙ ФОН (MOTION) ===== */
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.15;
+            animation: float 20s infinite ease-in-out;
+        }
+
+        .orb:nth-child(1) {
+            width: 400px;
+            height: 400px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+
+        .orb:nth-child(2) {
+            width: 300px;
+            height: 300px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            bottom: -50px;
+            right: -50px;
+            animation-delay: -7s;
+        }
+
+        .orb:nth-child(3) {
+            width: 250px;
+            height: 250px;
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation-delay: -14s;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translate(0, 0) scale(1);
+            }
+            25% {
+                transform: translate(30px, -30px) scale(1.1);
+            }
+            50% {
+                transform: translate(-20px, 20px) scale(0.95);
+            }
+            75% {
+                transform: translate(20px, 30px) scale(1.05);
+            }
+        }
+
+        /* ===== КОНТЕЙНЕР ===== */
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                max-width: 800px;
+                padding: 40px;
+            }
+        }
+
+        /* ===== ШАПКА ===== */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header h1 {
+            font-size: clamp(24px, 5vw, 32px);
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--hint-color);
+            font-size: 14px;
+        }
+
+        /* ===== КАРТОЧКИ ===== */
+        .card {
+            background: var(--secondary-bg);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            animation: fadeInUp 0.5s ease-out backwards;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card:nth-child(2) { animation-delay: 0.1s; }
+        .card:nth-child(3) { animation-delay: 0.2s; }
+        .card:nth-child(4) { animation-delay: 0.3s; }
+
+        /* ===== ЗОНА ЗАГРУЗКИ ФОТО ===== */
+        .upload-zone {
+            border: 2px dashed var(--hint-color);
+            border-radius: var(--radius-md);
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: var(--accent);
+            background: rgba(106, 178, 242, 0.05);
+        }
+
+        .upload-zone.has-image {
+            border-style: solid;
+            border-color: var(--success);
+            padding: 10px;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            display: block;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+        }
+
+        .upload-text {
+            color: var(--hint-color);
+            font-size: 14px;
+        }
+
+        .preview-img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: var(--radius-sm);
+            display: none;
+            animation: zoomIn 0.3s ease-out;
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* ===== ВЫБОР КОЛИЧЕСТВА ===== */
+        .select-wrapper {
+            position: relative;
+        }
+
+        select {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--hint-color);
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            appearance: none;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(106, 178, 242, 0.2);
+        }
+
+        .select-arrow {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: var(--hint-color);
+        }
+
+        /* ===== КНОПКИ ===== */
+        .btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--btn-color), var(--accent));
+            color: var(--btn-text);
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(106, 178, 242, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 8px 16px;
+            font-size: 13px;
+            border-radius: var(--radius-sm);
+        }
+
+        .btn-copy {
+            background: var(--secondary-bg);
+            color: var(--text-color);
+            border: 1px solid var(--hint-color);
+        }
+
+        .btn-copy:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .btn-clear {
+            background: transparent;
+            color: var(--danger);
+            border: 1px solid var(--danger);
+        }
+
+        .btn-clear:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        /* ===== ЛОАДЕР ===== */
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loader.active {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--secondary-bg);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loader-text {
+            color: var(--hint-color);
+            font-size: 14px;
+        }
+
+        /* ===== РЕЗУЛЬТАТЫ ===== */
+        .results-section {
+            display: none;
+        }
+
+        .results-section.active {
+            display: block;
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        .idea-card {
+            background: var(--bg-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 12px;
+            border-left: 3px solid var(--accent);
+            transition: var(--transition);
+            position: relative;
+        }
+
+        .idea-card:hover {
+            transform: translateX(4px);
+            border-left-color: var(--success);
+        }
+
+        .idea-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .idea-number {
+            font-size: 12px;
+            color: var(--hint-color);
+            font-weight: 600;
+        }
+
+        .idea-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .idea-text {
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* ===== ИСТОРИЯ ===== */
+        .history-section {
+            margin-top: 30px;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .history-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .history-count {
+            background: var(--accent);
+            color: white;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 20px;
+        }
+
+        .history-item {
+            background: var(--bg-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+            border: 1px solid transparent;
+        }
+
+        .history-item:hover {
+            border-color: var(--accent);
+            transform: scale(1.01);
+        }
+
+        .history-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--hint-color);
+            margin-bottom: 8px;
+        }
+
+        .history-preview {
+            font-size: 13px;
+            color: var(--text-color);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .empty-history {
+            text-align: center;
+            padding: 40px;
+            color: var(--hint-color);
+        }
+
+        .empty-history-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        /* ===== TOAST УВЕДОМЛЕНИЯ ===== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--success);
+            color: white;
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease-out;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.error {
+            background: var(--danger);
+        }
+
+        /* ===== МОБИЛЬНАЯ ОПТИМИЗАЦИЯ ===== */
+        @media (max-width: 480px) {
+            .container {
+                padding: 16px;
+            }
+
+            .card {
+                padding: 16px;
+            }
+
+            .upload-zone {
+                padding: 30px 16px;
+            }
+
+            .btn {
+                padding: 14px;
+                font-size: 15px;
+            }
+
+            .idea-card {
+                padding: 12px;
+            }
+
+            .history-item {
+                padding: 12px;
+            }
+        }
+
+        /* ===== ДЕСКТОПНАЯ ОПТИМИЗАЦИЯ ===== */
+        @media (min-width: 768px) {
+            .header h1 {
+                font-size: 36px;
+            }
+
+            .card {
+                padding: 32px;
+            }
+
+            .upload-zone {
+                padding: 60px 30px;
+            }
+
+            .ideas-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 16px;
+            }
+
+            .idea-card {
+                margin-bottom: 0;
+            }
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--hint-color);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h2>Генератор идей для Instagram</h2>
-        
-        <label for="photoInput" class="btn">📷 Выбрать фото</label>
-        <input type="file" id="photoInput" accept="image/*">
-        
-        <select id="numIdeas">
-            <option value="3">3 идеи</option>
-            <option value="5" selected>5 идей</option>
-            <option value="7">7 идей</option>
-            <option value="10">10 идей</option>
-        </select>
-        
-        <button id="generateBtn" class="btn">✨ Придумать темы</button>
-        
-        <div id="loader" class="loader">Анализируем фото...</div>
-        <div id="result"></div>
+    <!-- Анимированный фон -->
+    <div class="animated-bg">
+        <div class="orb"></div>
+        <div class="orb"></div>
+        <div class="orb"></div>
     </div>
 
+    <div class="container">
+        <!-- Шапка -->
+        <div class="header">
+            <h1>✨ Insta Ideas Generator</h1>
+            <p>Загрузи фото — получи идеи для постов</p>
+        </div>
+
+        <!-- Карточка загрузки -->
+        <div class="card">
+            <div class="upload-zone" id="uploadZone">
+                <span class="upload-icon">📷</span>
+                <p class="upload-text">Нажми или перетащи фото сюда</p>
+                <img class="preview-img" id="previewImg" alt="Preview">
+            </div>
+            <input type="file" id="photoInput" accept="image/*">
+        </div>
+
+        <!-- Выбор количества -->
+        <div class="card">
+            <label style="display: block; margin-bottom: 8px; font-size: 14px; color: var(--hint-color);">
+                Количество идей
+            </label>
+            <div class="select-wrapper">
+                <select id="numIdeas">
+                    <option value="3">3 идеи</option>
+                    <option value="5" selected>5 идей</option>
+                    <option value="7">7 идей</option>
+                    <option value="10">10 идей</option>
+                </select>
+                <span class="select-arrow">▼</span>
+            </div>
+        </div>
+
+        <!-- Кнопка генерации -->
+        <button class="btn" id="generateBtn">
+            <span>🚀</span> Придумать темы
+        </button>
+
+        <!-- Лоадер -->
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+            <p class="loader-text">Анализируем фото и генерируем идеи...</p>
+        </div>
+
+        <!-- Результаты -->
+        <div class="results-section" id="resultsSection">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="font-size: 18px;">💡 Твои идеи</h3>
+                    <button class="btn btn-small btn-copy" id="copyAllBtn">
+                        📋 Скопировать всё
+                    </button>
+                </div>
+                <div class="ideas-grid" id="ideasContainer">
+                    <!-- Идеи будут вставлены сюда динамически -->
+                </div>
+            </div>
+        </div>
+
+        <!-- История -->
+        <div class="history-section" id="historySection">
+            <div class="card">
+                <div class="history-header">
+                    <div class="history-title">
+                        🕐 История
+                        <span class="history-count" id="historyCount">0</span>
+                    </div>
+                    <button class="btn btn-small btn-clear" id="clearHistoryBtn">
+                        🗑️ Очистить
+                    </button>
+                </div>
+                <div id="historyContainer">
+                    <div class="empty-history">
+                        <div class="empty-history-icon">📭</div>
+                        <p>Пока нет сохранённых генераций</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast уведомление -->
+    <div class="toast" id="toast"></div>
+
     <script>
+        // ===== ИНИЦИАЛИЗАЦИЯ TELEGRAM WEB APP =====
         const tg = window.Telegram.WebApp;
-        tg.ready(); // Говорим Телеграму, что приложение готово
-// Сжимает картинку до max 1280px и качества JPEG 0.85
-function compressImage(file, maxSize = 1280, quality = 0.85) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-            let { width, height } = img;
-            if (width > maxSize || height > maxSize) {
-                const scale = Math.min(maxSize / width, maxSize / height);
-                width = Math.round(width * scale);
-                height = Math.round(height * scale);
+        tg.ready();
+        tg.expand();
+
+        // Применяем тему Telegram к CSS переменным
+        document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color || '#17212b');
+        document.documentElement.style.setProperty('--tg-theme-text-color', tg.themeParams.text_color || '#f5f5f5');
+        document.documentElement.style.setProperty('--tg-theme-hint-color', tg.themeParams.hint_color || '#708499');
+        document.documentElement.style.setProperty('--tg-theme-link-color', tg.themeParams.link_color || '#6ab3f3');
+        document.documentElement.style.setProperty('--tg-theme-button-color', tg.themeParams.button_color || '#5288c1');
+        document.documentElement.style.setProperty('--tg-theme-button-text-color', tg.themeParams.button_text_color || '#ffffff');
+        document.documentElement.style.setProperty('--tg-theme-secondary-bg-color', tg.themeParams.secondary_bg_color || '#232e3c');
+
+        // ===== ЭЛЕМЕНТЫ DOM =====
+        const uploadZone = document.getElementById('uploadZone');
+        const photoInput = document.getElementById('photoInput');
+        const previewImg = document.getElementById('previewImg');
+        const numIdeasSelect = document.getElementById('numIdeas');
+        const generateBtn = document.getElementById('generateBtn');
+        const loader = document.getElementById('loader');
+        const resultsSection = document.getElementById('resultsSection');
+        const ideasContainer = document.getElementById('ideasContainer');
+        const copyAllBtn = document.getElementById('copyAllBtn');
+        const historySection = document.getElementById('historySection');
+        const historyContainer = document.getElementById('historyContainer');
+        const historyCount = document.getElementById('historyCount');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const toast = document.getElementById('toast');
+
+        let currentFile = null;
+        let currentIdeas = [];
+
+        // ===== ЗАГРУЗКА ФОТО =====
+        uploadZone.addEventListener('click', () => photoInput.click());
+
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('image/')) {
+                handleFile(files[0]);
             }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-            canvas.toBlob(blob => {
-                if (blob) resolve(blob);
-                else reject(new Error('Не удалось сжать изображение'));
-            }, 'image/jpeg', quality);
-        };
-        img.onerror = reject;
-        img.src = URL.createObjectURL(file);
-    });
-}
-        document.getElementById('generateBtn').addEventListener('click', async () => {
-            const fileInput = document.getElementById('photoInput');
-            const numIdeas = document.getElementById('numIdeas').value;
-            const resultDiv = document.getElementById('result');
-            const loader = document.getElementById('loader');
+        });
+
+        photoInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            currentFile = file;
             
-            if (!fileInput.files || fileInput.files.length === 0) {
-                alert("Пожалуйста, выберите фото!");
+            // Показываем превью
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                previewImg.style.display = 'block';
+                uploadZone.querySelector('.upload-icon').style.display = 'none';
+                uploadZone.querySelector('.upload-text').textContent = 'Фото загружено ✓';
+                uploadZone.classList.add('has-image');
+                
+                // Haptic feedback
+                tg.HapticFeedback.selectionChanged();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ===== ГЕНЕРАЦИЯ ИДЕЙ =====
+        generateBtn.addEventListener('click', async () => {
+            if (!currentFile) {
+                showToast('⚠️ Сначала загрузи фото!', 'error');
+                tg.HapticFeedback.notificationOccurred('error');
                 return;
             }
+
+            const numIdeas = parseInt(numIdeasSelect.value);
             
-            const formData = new FormData();
-            const compressed = await compressImage(fileInput.files[0]);
-		formData.append('photo', compressed, 'photo.jpg');
-		formData.append('num_ideas', numIdeas);
-            
-            loader.style.display = 'block';
-            resultDiv.innerHTML = '';
-            document.getElementById('generateBtn').disabled = true;
+            // Показываем лоадер
+            loader.classList.add('active');
+            generateBtn.disabled = true;
+            resultsSection.classList.remove('active');
             
             try {
-                // Важно: путь должен соответствовать тому, как настроен сервер
-                // Если ты используешь ngrok, замени localhost:8080 на свой ngrok домен
+                // Сжимаем изображение перед отправкой
+                const compressedBlob = await compressImage(currentFile, 1280, 0.85);
+                
+                const formData = new FormData();
+                formData.append('photo', compressedBlob, 'photo.jpg');
+                formData.append('num_ideas', numIdeas.toString());
+
                 const response = await fetch('/api/generate', {
                     method: 'POST',
                     body: formData
                 });
-                
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
                 const data = await response.json();
                 
-                if (data.status === 'success') {
-                    resultDiv.innerText = data.ideas;
+                if (data.success && data.ideas) {
+                    currentIdeas = data.ideas;
+                    displayIdeas(data.ideas);
+                    saveToHistory(data.ideas, numIdeas);
+                    
+                    // Success haptic
+                    tg.HapticFeedback.notificationOccurred('success');
                 } else {
-                    resultDiv.innerText = "Ошибка: " + data.error;
+                    throw new Error(data.error || 'Неизвестная ошибка');
                 }
             } catch (error) {
-                console.error(error);
-                resultDiv.innerText = "Ошибка соединения с сервером.";
+                console.error('Generation error:', error);
+                showToast('❌ Ошибка генерации: ' + error.message, 'error');
+                tg.HapticFeedback.notificationOccurred('error');
             } finally {
-                loader.style.display = 'none';
-                document.getElementById('generateBtn').disabled = false;
+                loader.classList.remove('active');
+                generateBtn.disabled = false;
             }
         });
+
+        function displayIdeas(ideas) {
+            ideasContainer.innerHTML = '';
+            
+            ideas.forEach((idea, index) => {
+                const ideaCard = document.createElement('div');
+                ideaCard.className = 'idea-card';
+                ideaCard.style.animationDelay = `${index * 0.1}s`;
+                
+                ideaCard.innerHTML = `
+                    <div class="idea-header">
+                        <span class="idea-number">Идея #${index + 1}</span>
+                        <div class="idea-actions">
+                            <button class="btn btn-small btn-copy" onclick="copyIdea(${index})">
+                                📋
+                            </button>
+                        </div>
+                    </div>
+                    <div class="idea-text">${escapeHtml(idea)}</div>
+                `;
+                
+                ideasContainer.appendChild(ideaCard);
+            });
+            
+            resultsSection.classList.add('active');
+            
+            // Scroll to results
+            setTimeout(() => {
+                resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+
+        // ===== КОПИРОВАНИЕ =====
+        window.copyIdea = (index) => {
+            const text = currentIdeas[index];
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('✅ Идея скопирована!');
+                tg.HapticFeedback.selectionChanged();
+            }).catch(() => {
+                showToast('❌ Не удалось скопировать', 'error');
+            });
+        };
+
+        copyAllBtn.addEventListener('click', () => {
+            const allText = currentIdeas.map((idea, i) => 
+                `#${i + 1}. ${idea}`
+            ).join('\n\n');
+            
+            navigator.clipboard.writeText(allText).then(() => {
+                showToast('✅ Все идеи скопированы!');
+                tg.HapticFeedback.notificationOccurred('success');
+            }).catch(() => {
+                showToast('❌ Не удалось скопировать', 'error');
+            });
+        });
+
+        // ===== HISTORY (LOCALSTORAGE) =====
+        const STORAGE_KEY = 'insta_ideas_history';
+        const MAX_HISTORY_ITEMS = 20;
+
+        function getHistory() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                return stored ? JSON.parse(stored) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveToHistory(ideas, count) {
+            const history = getHistory();
+            
+            const newItem = {
+                id: Date.now(),
+                timestamp: new Date().toISOString(),
+                count: count,
+                ideas: ideas
+            };
+            
+            history.unshift(newItem); // Добавляем в начало
+            
+            // Ограничиваем размер истории
+            if (history.length > MAX_HISTORY_ITEMS) {
+                history.pop();
+            }
+            
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const history = getHistory();
+            historyCount.textContent = history.length;
+            
+            if (history.length === 0) {
+                historyContainer.innerHTML = `
+                    <div class="empty-history">
+                        <div class="empty-history-icon">📭</div>
+                        <p>Пока нет сохранённых генераций</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            historyContainer.innerHTML = '';
+            
+            history.forEach(item => {
+                const date = new Date(item.timestamp);
+                const formattedDate = date.toLocaleDateString('ru-RU', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                const preview = item.ideas.slice(0, 2).join(' | ');
+                
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                historyItem.innerHTML = `
+                    <div class="history-meta">
+                        <span>${formattedDate}</span>
+                        <span>${item.count} идей</span>
+                    </div>
+                    <div class="history-preview">${escapeHtml(preview)}...</div>
+                `;
+                
+                historyItem.addEventListener('click', () => {
+                    currentIdeas = item.ideas;
+                    displayIdeas(item.ideas);
+                    showToast('📂 Загружено из истории');
+                    tg.HapticFeedback.selectionChanged();
+                });
+                
+                historyContainer.appendChild(historyItem);
+            });
+        }
+
+        clearHistoryBtn.addEventListener('click', () => {
+            if (confirm('Удалить всю историю? Это действие необратимо.')) {
+                localStorage.removeItem(STORAGE_KEY);
+                renderHistory();
+                showToast('🗑️ История очищена');
+                tg.HapticFeedback.notificationOccurred('warning');
+            }
+        });
+
+        // ===== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =====
+        function compressImage(file, maxSize = 1280, quality = 0.85) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    let { width, height } = img;
+                    
+                    if (width > maxSize || height > maxSize) {
+                        const scale = Math.min(maxSize / width, maxSize / height);
+                        width = Math.round(width * scale);
+                        height = Math.round(height * scale);
+                    }
+                    
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    canvas.toBlob(resolve, 'image/jpeg', quality);
+                };
+                img.onerror = reject;
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            toast.textContent = message;
+            toast.className = `toast show ${type === 'error' ? 'error' : ''}`;
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ===== ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗKE =====
+        renderHistory();
     </script>
 </body>
 </html>
