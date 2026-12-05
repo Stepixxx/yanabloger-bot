@@ -141,7 +141,7 @@ async def handle_upload(request):
         response = await client.chat.completions.create(
             model="qwen/qwen3.8-27b", 
             messages=messages,
-            max_tokens=1024,
+            max_tokens=800,
             temperature=0.7
         )
         
