@@ -61,6 +61,19 @@
             100% { transform: translate(-20px, 20px) scale(0.95); }
         }
 
+	/* Принудительно делаем опции dropdown темными */
+	select option {
+    	    background-color: #232e3c !important; /* Цвет фона карточки */
+      	    color: #ffffff !important;            /* Белый текст */
+            padding: 10px;
+	}
+
+	/* Стиль для выбранной опции (подсветка при наведении) */
+	select option:checked {
+    	    background-color: #667eea !important; /* Акцентный цвет */
+    	    color: white !important;
+	}
+
         /* ===== КОНТЕЙНЕР ===== */
         .app-container {
             max-width: 640px;
